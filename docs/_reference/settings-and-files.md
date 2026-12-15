@@ -689,6 +689,17 @@ and track later theme changes. An existing explicit Dark, Light or custom
 choice stays selected. Choose **Follow system** or **Omarchy** under
 **Settings → Appearance → Theme** to follow Omarchy instead.
 
+On Omarchy the main window's cards, controls, and menus follow Hyprland's
+corner radius. Changing **Corners** in Omarchy updates the open window, even
+when the palette stays the same. Circular portraits and mini player skins
+keep their shapes.
+
+The main window also follows the monospace face selected with `omarchy font set`
+and the base size from `omarchy display text size`. At 100% zoom, body text
+uses the shell's base size. Headings, labels and controls scale together.
+Spotifast remembers your manual zoom separately. When you reset the desktop
+text size, Spotifast uses the active theme's base size or 12 px by default.
+
 Since 0.10.2, portable archives and Cargo builds follow Omarchy too: Spotifast
 reads the palette Omarchy rendered for it, or renders the template itself from
 the current theme's colours, and picks up theme changes without the hook.

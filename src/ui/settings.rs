@@ -1620,7 +1620,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                         }
                         if (zoom - app.settings.zoom).abs() > 0.001 {
                             app.settings.zoom = zoom;
-                            ui.ctx().set_zoom_factor(zoom);
+                            ui.ctx().set_zoom_factor(zoom * app.desktop_text_scale());
                             app.mark_settings_dirty();
                         }
                     });

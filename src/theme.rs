@@ -325,12 +325,34 @@ pub fn text_rendering() -> fastframe_text::TextRendering {
 
 /// Install fonts, icons, and the base style once.
 pub fn install(ctx: &egui::Context) {
-    install_fonts(ctx);
+    install_fonts(ctx, None);
+    ctx.on_end_pass("button cursor", std::sync::Arc::new(button_cursor));
     egui_extras::install_image_loaders(ctx);
     fastframe_icons::install::<Icon>(ctx);
     fastframe_titlebar::install(ctx);
     // Colour emoji over every text egui draws (see `crate::emoji`).
     ctx.add_plugin(fastframe_emoji::EmojiPlugin::default());
+}
+
+/// Native buttons, fastframe controls and painted buttons all register a
+/// click sense. Leave text, drag handles and explicit cursor choices alone.
+fn button_cursor(ui: &mut egui::Ui) {
+    let ctx = ui.ctx();
+    if ctx.output(|out| out.cursor_icon) != egui::CursorIcon::Default {
+        return;
+    }
+    // Read responses outside the snapshot callback, which locks the context.
+    let hovered = ctx.interaction_snapshot(|state| state.hovered.clone());
+    if hovered.iter().any(|&id| {
+        ctx.read_response(id).is_some_and(|response| {
+            response.enabled()
+                && response.hovered()
+                && response.sense.senses_click()
+                && !response.sense.senses_drag()
+        })
+    }) {
+        ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
 }
 
 /// Applies the palette to egui's own widgets so dialogs, menus, and text
@@ -454,14 +476,23 @@ fn apply_to_style(style: &mut egui::Style, palette: &Palette) {
 /// (so every emoji wears the same style, ahead of egui's own pair), then the
 /// installed faces for the scripts Inter lacks, drawn the way the desktop
 /// renders text.
-fn install_fonts(ctx: &egui::Context) {
+pub(crate) fn install_fonts(ctx: &egui::Context, face: Option<fastframe_fonts::LocalFont>) {
     let emoji = egui::FontData::from_static(include_bytes!("../assets/fonts/NotoEmoji.ttf"));
-    // fastframe after eef4014 draws the platform's face by default;
-    // Spotifast keeps Inter.
-    let mut fonts = fastframe_fonts::FontSetup::default()
+    let setup = fastframe_fonts::FontSetup::default()
         .primary(fastframe_fonts::Primary::Inter)
-        .companion("noto_emoji", std::sync::Arc::new(emoji))
-        .definitions();
+        .companion("noto_emoji", std::sync::Arc::new(emoji));
+    let mut fonts = if let Some(face) = face {
+        let mut fonts = setup.local_font(face).definitions();
+        let primary = fonts.families[&egui::FontFamily::Proportional][0].clone();
+        fonts
+            .families
+            .entry(egui::FontFamily::Monospace)
+            .or_default()
+            .insert(0, primary);
+        fonts
+    } else {
+        setup.definitions()
+    };
     text_rendering().apply_to(&mut fonts);
     ctx.set_fonts(fonts);
 }
@@ -1497,7 +1528,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn only_links_show_the_hand_cursor() {
+    fn buttons_icons_and_links_show_the_hand_cursor() {
         let ctx = egui::Context::default();
         install(&ctx);
         let palette = Palette::dark();
@@ -1536,9 +1567,9 @@ pub(crate) mod tests {
         draw(&ctx, None);
         let ((button, link_rect, icon), _) = draw(&ctx, None);
         let (_, over_button) = draw(&ctx, Some(button.center()));
-        assert_eq!(over_button, egui::CursorIcon::Default);
+        assert_eq!(over_button, egui::CursorIcon::PointingHand);
         let (_, over_icon) = draw(&ctx, Some(icon.center()));
-        assert_eq!(over_icon, egui::CursorIcon::Default);
+        assert_eq!(over_icon, egui::CursorIcon::PointingHand);
         let (_, over_link) = draw(&ctx, Some(link_rect.center()));
         assert_eq!(over_link, egui::CursorIcon::PointingHand);
     }

@@ -41,6 +41,8 @@ pub mod model;
 pub mod motion;
 pub mod new_releases;
 pub mod notch;
+#[cfg(target_os = "linux")]
+mod omarchy_font;
 pub mod opener;
 pub mod paths;
 pub mod player;

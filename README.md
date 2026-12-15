@@ -2,7 +2,15 @@
   <img src="docs/assets/images/logo.svg" alt="Spotifast logo" width="88" height="88">
 </p>
 
-<h1 align="center">Spotifast</h1>
+<h1 align="center">Spotifast for Omarchy</h1>
+
+This fork of [Spotifast](https://github.com/crmne/spotifast) follows Omarchy’s
+palette, monospace font, text size and Hyprland corner radius while the app
+is running. Hovering over buttons and icons shows a pointing hand. You can
+still adjust interface zoom independently in **Settings → Appearance**.
+
+Build this fork with `cargo build --locked --release` and run
+`target/release/spotifast`. The download link below points to the upstream release.
 
 <p align="center"><strong>Spotify, native and fast.</strong><br>A lightweight music app for Linux, macOS, and Windows.</p>
 

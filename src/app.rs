@@ -548,6 +548,10 @@ pub struct App {
     /// applies, on a context that never draws, turn it off.
     pub(crate) reveal_theme_changes: bool,
     pub custom_themes: theme::Catalog,
+    #[cfg(target_os = "linux")]
+    desktop_corners: Option<crate::hyprland::DesktopCorners>,
+    #[cfg(target_os = "linux")]
+    desktop_font: Option<crate::omarchy_font::DesktopFont>,
 
     pub auth: AuthStatus,
     pub user: Option<User>,
@@ -1327,6 +1331,10 @@ impl App {
         let palette = settings.fixed_palette().unwrap_or_else(Palette::dark);
         let mut app = Self {
             custom_themes: theme::Catalog::default(),
+            #[cfg(target_os = "linux")]
+            desktop_corners: None,
+            #[cfg(target_os = "linux")]
+            desktop_font: None,
             storage_usage: crate::storage::Usage::default(),
             clearing_audio_cache: false,
             dirs,
@@ -1698,6 +1706,12 @@ impl App {
             crate::hyprland::bare_skin_windows();
         } else {
             crate::hyprland::keep_borders();
+            if let Some(font) = &self.desktop_font {
+                font.attach(ctx);
+            }
+            if let Some(corners) = &self.desktop_corners {
+                ctx.add_plugin(corners.clone());
+            }
         }
         self.window_hidden = false;
         self.hide_intent = false;
@@ -4854,11 +4868,17 @@ impl App {
         let main_window = !self.window_hidden && !self.settings.winamp_window;
         // Each new main window takes the saved zoom; Ctrl+plus/minus is
         // remembered for the next start.
-        if main_window
-            && let Some(zoom) = fastframe_shell::window::keep_zoom(ctx, self.settings.zoom)
-        {
-            self.settings.zoom = zoom;
-            self.settings_dirty = true;
+        if main_window {
+            let scale = self.desktop_text_scale();
+            if let Some(zoom) = fastframe_shell::window::keep_zoom(ctx, self.settings.zoom * scale)
+            {
+                self.settings.zoom = zoom / scale;
+                self.settings_dirty = true;
+            }
+            #[cfg(target_os = "linux")]
+            if let Some(font) = &mut self.desktop_font {
+                font.poll(ctx, self.settings.zoom);
+            }
         }
         self.toasts
             .retain(|toast| toast.created.elapsed() < TOAST_LIFETIME);
@@ -5878,8 +5898,23 @@ impl App {
             });
     }
 
+    pub(crate) fn desktop_text_scale(&self) -> f32 {
+        #[cfg(target_os = "linux")]
+        if let Some(font) = &self.desktop_font {
+            return font.scale();
+        }
+        1.0
+    }
+
     /// Adds the desktop's palettes (Omarchy on Linux) for a normal launch.
-    pub fn enable_desktop_themes(&mut self) {
+    pub fn enable_desktop_themes(&mut self, _waker: &Waker) {
+        #[cfg(target_os = "linux")]
+        {
+            let wake = _waker.clone();
+            self.desktop_corners = crate::hyprland::DesktopCorners::watch(move || wake.wake());
+            let wake = _waker.clone();
+            self.desktop_font = crate::omarchy_font::DesktopFont::watch(move || wake.wake());
+        }
         theme::enable_desktop_themes(&mut self.custom_themes);
     }
 
